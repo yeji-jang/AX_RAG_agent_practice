@@ -3,18 +3,18 @@
 그리고 LLM의 구조화된 출력(CitedAnswerOutput) 스키마를 정의
 """
 
-# ── 외부 라이브러리: Pydantic ─────────────────────────────
-# BaseModel: 데이터 구조를 클래스로 정의하고 타입·값 범위 검증을 자동 수행
-# Field: 각 필드의 기본값(default), 허용 범위(ge/le), 설명(description)을 지정
+# ── 외부 라이브러리 : Pydantic ─────────────────────────────
+# BaseModel : 데이터 구조를 클래스로 정의하고 타입·값 범위 검증을 자동 수행
+# Field : 각 필드의 기본값(default), 허용 범위(ge/le), 설명(description)을 지정
 from pydantic import BaseModel, Field
 
 
 """
 [스키마 역할 분류]
-1. DB 저장용 꼬리표  ──▶ PolicyMetadata (PGVector JSONB 컬럼에 저장)
-2. API 요청서 (DTO)  ──▶ ChunkPreviewRequest   (청킹 비교 실험 요청)
-                     ──▶ IndexDocumentRequest  (문서 증분 인덱싱 요청)
-                     ──▶ ChatbotAskRequest     (사내 규정 질문 요청)
+1. DB 저장용 꼬리표    ──▶ PolicyMetadata (PGVector JSONB 컬럼에 저장)
+2. API 요청서 (DTO)   ──▶ ChunkPreviewRequest   (청킹 비교 실험 요청)
+                    ──▶ IndexDocumentRequest  (문서 증분 인덱싱 요청)
+                    ──▶ ChatbotAskRequest     (사내 규정 질문 요청)
 3. AI 답변 출력 틀   ──▶ CitedAnswerOutput     (LLM with_structured_output 전용)
 """
 
