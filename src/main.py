@@ -10,6 +10,10 @@ from shared.core.exception_handlers import register_exception_handlers
 from shared.core.logger import get_logger
 from shared.core.vector_store import get_vector_store
 
+
+from chatbot.router import router as chatbot_router
+
+
 logger = get_logger("app.main")
 
 def _prepare_sample_data() -> None:
@@ -44,3 +48,6 @@ app = FastAPI(
 )
 
 register_exception_handlers(app)
+
+# 라우터 등록
+app.include_router(chatbot_router)
