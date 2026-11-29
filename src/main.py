@@ -5,6 +5,7 @@ fastAPI 수명주기(lifespan) 및 라우터 관리 엔트리포인트
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from shared.core.config import settings
 from shared.core.exception_handlers import register_exception_handlers
 from shared.core.logger import get_logger
@@ -51,6 +52,18 @@ app = FastAPI(
 )
 
 register_exception_handlers(app)
+
+# 프론트엔드(Next.js 로컬 개발 서버) 연동용 CORS 허용
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # 라우터 등록
 app.include_router(chatbot_router)
