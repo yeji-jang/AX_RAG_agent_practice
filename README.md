@@ -28,74 +28,70 @@
 ## 시스템 아키텍처
 
 ```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 18, 'rankSpacing': 32, 'padding': 10}}}%%
 flowchart TB
-    Client(["`**Client / Swagger UI**`"]) --> App["`**FastAPI Entrypoint** (src/main.py)
-    Lifespan · Global Exception Handler · APIResponse`"]
+    Client(["`**Client / Swagger UI**`"]) --> App["`**FastAPI** (src/main.py)
+    Lifespan · Exception · APIResponse`"]
 
     App --> D1
     App --> D2
     App --> D3
 
-    subgraph D1 ["1. 사내 규정 챗봇 (/v1/chatbot)"]
+    subgraph D1 ["1. 챗봇 (/v1/chatbot)"]
         direction TB
-        C1["`**Chunker & Indexer**
-        재귀 청킹 · SHA-256 해시 증분 적재`"]
+        C1["`**Chunker · Indexer**
+        SHA-256 증분 적재`"]
         C2["`**Retriever**
-        부서 메타데이터 필터 · 유사도 임계치 0.35`"]
+        부서 필터 · 임계치 0.35`"]
         C3["`**Generator**
-        Structured Output · 원본 메타데이터 출처 검증`"]
+        인용 · 출처 검증`"]
         C1 -.-> C2 --> C3
     end
 
-    subgraph D2 ["2. 하이브리드 상품 추천 (/v1/recommend)"]
+    subgraph D2 ["2. 상품 추천 (/v1/recommend)"]
         direction TB
         R1["`**Catalog Loader**
-        1,000건 상품 JSON 배치(100건) 증분 적재`"]
+        100건 배치 적재`"]
         R2["`**Query Rewriter**
-        활동 로그 기반 키워드 · 서술형 질의 이원화`"]
-        R3["`**Hybrid RRF Search**
-        모델코드 BM25 + Vector 코사인 순위 통합`"]
+        키워드 · 의미 이원화`"]
+        R3["`**Hybrid RRF**
+        BM25 + Vector 통합`"]
         R4["`**LLM Reranker**
-        후보 정밀 재정렬 · 스펙 1줄 압축 · 추천 사유`"]
+        재정렬 · 스펙 압축`"]
         R1 -.-> R2 --> R3 --> R4
     end
 
-    subgraph D3 ["3. RAGAS 평가 · 회귀 검증 (/v1/evaluations)"]
+    subgraph D3 ["3. 평가 (/v1/evaluations)"]
         direction TB
         E1["`**Dataset Builder**
-        Golden QA 3유형 · Baseline vs Improved 수집`"]
+        Golden QA 3유형`"]
         E2["`**Metrics Runner**
-        RAGAS 4대 핵심 지표 채점 · NaN 방어`"]
-        E3["`**Failure Analyzer & Regression**
-        실패 원인 자동 처방 · A/B 회귀 게이트`"]
+        RAGAS 4대 지표`"]
+        E3["`**Analyzer · Regression**
+        처방전 · A/B Δ 게이트`"]
         E1 --> E2 --> E3
     end
 
-    E1 -.->|"파이프라인 실행 및 비교"| D2
+    D3 -.->|"A/B 평가"| D2
 
     D1 --> Factory
     D2 --> Factory
     D3 --> Factory
 
-    subgraph Shared ["Shared Core (src/shared/core)"]
-        direction LR
-        Config["`**Config & Logger**
-        .env 환경설정 · 공통 로깅`"]
-        Factory["`**Abstract Factory** (vector_store.py)
-        BaseChatModel · Embeddings · VectorStore · DBConnection`"]
-    end
+    Factory["`**Shared Core Factory** (src/shared/core)
+    Settings · Logger · LLM · Embeddings · PGVector · DBConnection`"]
 
     Factory --> PG[("`**PostgreSQL + pgvector**
-    company_policies / product_catalog`")]
+    company_policies · product_catalog`")]
     Factory --> LLM(["`**LLM & Embedding API**
-    OpenAI / LangChain Model`"])
+    OpenAI / LangChain`"])
 
     classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
     classDef gateway fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
     classDef chatbot fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
     classDef recommend fill:#FFF7ED,stroke:#EA580C,stroke-width:1.5px,color:#7C2D12
     classDef eval fill:#FAF5FF,stroke:#9333EA,stroke-width:1.5px,color:#3B0764
-    classDef shared fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+    classDef shared fill:#ECFDF5,stroke:#059669,stroke-width:2px,color:#064E3B
     classDef infra fill:#F1F5F9,stroke:#475569,stroke-width:2px,color:#0F172A
 
     class Client client
@@ -103,13 +99,12 @@ flowchart TB
     class C1,C2,C3 chatbot
     class R1,R2,R3,R4 recommend
     class E1,E2,E3 eval
-    class Config,Factory shared
+    class Factory shared
     class PG,LLM infra
 
     style D1 fill:#F8FAFF,stroke:#818CF8,stroke-width:1.5px,color:#312E81
     style D2 fill:#FFFAF5,stroke:#FB923C,stroke-width:1.5px,color:#7C2D12
     style D3 fill:#FDF8FF,stroke:#C084FC,stroke-width:1.5px,color:#581C87
-    style Shared fill:#F0FDF4,stroke:#34D399,stroke-width:1.5px,color:#065F46
 ```
 
 ---
