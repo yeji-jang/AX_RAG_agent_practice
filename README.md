@@ -1,8 +1,10 @@
-# Enterprise RAG API
+# Enterprise RAG Studio & API
 
 <p align="left">
   <img src="https://img.shields.io/badge/Python-3.13+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
   <img src="https://img.shields.io/badge/FastAPI-0.162+-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
+  <img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/LangChain-1.5+-1C3C3C?style=flat-square&logo=langchain&logoColor=white" alt="LangChain" />
   <img src="https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL pgvector" />
   <img src="https://img.shields.io/badge/RAGAS-0.4+-FF6F00?style=flat-square" alt="RAGAS" />
@@ -10,12 +12,13 @@
 </p>
 
 > **문서 적재(Indexing) → 하이브리드 검색(Hybrid Retrieval) → 정밀 리랭킹(Re-ranking) → 출처 검증(Citation) → 정량 회귀 평가(RAGAS)**까지,  
-> 엔터프라이즈 환경에서 RAG 파이프라인을 설계·고도화·검증하는 **FastAPI 기반 통합 RAG 백엔드 시스템**입니다.
+> 엔터프라이즈 환경에서 RAG 파이프라인을 설계·고도화·검증하는 **FastAPI + Next.js 풀스택 통합 RAG 스튜디오**입니다.
 
 ---
 
 ## 목차
 - [시스템 아키텍처](#시스템-아키텍처)
+- [UI 미리보기](#ui-미리보기)
 - [핵심 도메인 및 구현 기능](#핵심-도메인-및-구현-기능)
 - [기술 스택](#기술-스택)
 - [폴더 구조](#폴더-구조)
@@ -27,70 +30,19 @@
 
 ## 시스템 아키텍처
 
-```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 16, 'rankSpacing': 28, 'padding': 10}}}%%
-flowchart LR
-    App["`**FastAPI Gateway**
-    src/main.py
-    APIResponse · Exception`"]
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="Enterprise RAG Studio System Architecture" width="100%" />
+</p>
 
-    App --> D1
-    App --> D2
-    App --> D3
+---
 
-    subgraph D1 ["1. 사내 규정 챗봇 (/v1/chatbot)"]
-        direction LR
-        C1["`**Chunker · Indexer**
-        SHA-256 증분`"] --> C2["`**Retriever**
-        부서필터 · 0.35`"] --> C3["`**Generator**
-        인용 · 출처검증`"]
-    end
+## UI 미리보기
 
-    subgraph D2 ["2. 하이브리드 추천 (/v1/recommend)"]
-        direction LR
-        R1["`**Loader · Rewriter**
-        배치적재 · 질의이원화`"] --> R2["`**Hybrid RRF**
-        BM25 + Vector`"] --> R3["`**LLM Reranker**
-        재정렬 · 스펙압축`"]
-    end
-
-    subgraph D3 ["3. RAGAS 평가 (/v1/evaluations)"]
-        direction LR
-        E1["`**Dataset Builder**
-        Golden QA 3유형`"] --> E2["`**Metrics Runner**
-        RAGAS 4대 지표`"] --> E3["`**Analyzer · Gate**
-        처방전 · A/B Δ`"]
-    end
-
-    D1 --> Infra
-    D2 --> Infra
-    D3 --> Infra
-
-    subgraph Infra ["Shared Core & Infra (vector_store.py)"]
-        direction TB
-        PG[("`**PostgreSQL + pgvector**
-        company_policies · product_catalog`")]
-        LLM(["`**LLM & Embedding API**
-        BaseChatModel · Embeddings`"])
-    end
-
-    classDef gateway fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
-    classDef chatbot fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
-    classDef recommend fill:#FFF7ED,stroke:#EA580C,stroke-width:1.5px,color:#7C2D12
-    classDef eval fill:#FAF5FF,stroke:#9333EA,stroke-width:1.5px,color:#3B0764
-    classDef infra fill:#F1F5F9,stroke:#475569,stroke-width:1.5px,color:#0F172A
-
-    class App gateway
-    class C1,C2,C3 chatbot
-    class R1,R2,R3 recommend
-    class E1,E2,E3 eval
-    class PG,LLM infra
-
-    style D1 fill:#F8FAFF,stroke:#818CF8,stroke-width:1.5px,color:#312E81
-    style D2 fill:#FFFAF5,stroke:#FB923C,stroke-width:1.5px,color:#7C2D12
-    style D3 fill:#FDF8FF,stroke:#C084FC,stroke-width:1.5px,color:#581C87
-    style Infra fill:#F0FDF4,stroke:#34D399,stroke-width:1.5px,color:#065F46
-```
+| Overview 통합 대시보드 (`/`) | 사내 규정 RAG 챗봇 (`/chatbot`) |
+| :---: | :---: |
+| ![Overview](docs/images/ui-overview.png) | ![Chatbot](docs/images/ui-chatbot.png) |
+| **하이브리드 상품 추천 (`/recommend`)** | **RAGAS 평가 · 회귀 검증 (`/evaluation`)** |
+| ![Recommend](docs/images/ui-recommend.png) | ![Evaluation](docs/images/ui-evaluation.png) |
 
 ---
 
@@ -120,12 +72,20 @@ flowchart LR
 - **추상 인터페이스 기반 팩토리 (`vector_store.py`)**: 반환 타입을 `BaseChatModel`, `Embeddings`, `VectorStore`, `DBConnection(Protocol)`로 추상화해 모델·DB 교체 시 도메인 코드 변경 최소화
 - **표준 응답 & 전역 예외 처리 (`schemas.py`, `exceptions.py`, `exception_handlers.py`)**: 제네릭 `APIResponse[T]` 포맷 통일 및 비즈니스 예외(`SharedException`)·요청 검증 오류(`422`)·시스템 오류(`500`) 일괄 처리
 
+### 5. 프론트엔드 대시보드 (`frontend/`)
+- **통합 SaaS 워크스페이스 (`AppShell.tsx`, `app/page.tsx`)**: 도메인별 컬러 아이덴티티(인디고 챗봇 · 오렌지 추천 · 퍼플 평가)가 반영된 반응형 사이드바와 FastAPI 실시간 Online/Offline 헬스 체크
+- **사내 규정 챗봇 UI (`/chatbot`)**: 인라인 `[1]` 인용 하이라이트·원본 출처 카드 채팅 화면, 부서 필터·유사도 임계치 슬라이더, 증분 인덱싱 실행 이력(1차 적재 vs 2차 스킵) & 청킹 전략 비교
+- **하이브리드 추천 UI (`/recommend`)**: 고객 활동 로그 태그 편집, AI 이원화 질의(BM25 vs Vector) 시각화, 리랭킹 추천 카드, RRF 가중치 실험 슬라이더 & 순위 테이블, 1,000건 배치 동기화 패널
+- **RAGAS 평가 UI (`/evaluation`)**: Baseline vs Improved 나란히 비교 바 차트 & `Δ` 회귀 게이트 배너, 문항별 `RETRIEVAL_FAILURE` / `HALLUCINATION_FAILURE` 진단 처방전 카드, Golden QA 조회
+- **API 프록시 & 표준 에러 시각화 (`next.config.ts`, `lib/api.ts`, `ApiErrorAlert.tsx`)**: Next.js Rewrites(`/api/backend/* → 127.0.0.1:8000/*`) 연동 및 FastAPI 404/422 에러 코드·필드별 메시지 표시
+
 ---
 
 ## 기술 스택
 
 | 구분 | 스택 |
 | :--- | :--- |
+| **Frontend** | ![Next.js](https://img.shields.io/badge/Next.js%2015-000000?style=flat-square&logo=nextdotjs&logoColor=white) ![React](https://img.shields.io/badge/React%2019-20232A?style=flat-square&logo=react&logoColor=61DAFB) ![TypeScript](https://img.shields.io/badge/TypeScript%205.8-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS%20v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white) ![Lucide](https://img.shields.io/badge/Lucide%20Icons-F56565?style=flat-square) |
 | **Language & Runtime** | ![Python](https://img.shields.io/badge/Python%203.13+-3776AB?style=flat-square&logo=python&logoColor=white) ![uv](https://img.shields.io/badge/uv-DE5FE9?style=flat-square&logo=uv&logoColor=white) |
 | **Web Framework** | ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![Uvicorn](https://img.shields.io/badge/Uvicorn-2C5BB4?style=flat-square&logoColor=white) ![Pydantic](https://img.shields.io/badge/Pydantic%20v2-E92063?style=flat-square&logo=pydantic&logoColor=white) |
 | **LLM & RAG** | ![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?style=flat-square&logo=langchain&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white) ![TextSplitters](https://img.shields.io/badge/Text%20Splitters-0F766E?style=flat-square) |
@@ -142,38 +102,51 @@ AX_RAG_agent_practice/
 ├── pyproject.toml
 ├── uv.lock
 ├── README.md
-└── src/
-    ├── main.py                           # FastAPI lifespan, 예외 핸들러, 3개 도메인 라우터 등록
-    ├── shared/
-    │   └── core/
-    │       ├── config.py                 # .env 기반 모델·DB·컬렉션 설정 관리
-    │       ├── logger.py                 # 전역 로깅 포맷 및 레벨 설정
-    │       ├── schemas.py                # 제네릭 표준 응답 스키마 APIResponse[T]
-    │       ├── exceptions.py             # SharedException / BadRequest / NotFound 비즈니스 예외
-    │       ├── exception_handlers.py     # FastAPI 전역 예외 핸들러 등록
-    │       └── vector_store.py           # LLM · Embeddings · PGVector · DB 직통 연결 팩토리
-    ├── chatbot/                          # [도메인 1] 사내 규정 RAG 챗봇
-    │   ├── schemas.py
-    │   ├── chunker.py
-    │   ├── indexer.py
-    │   ├── retriever.py
-    │   ├── generator.py
-    │   └── router.py
-    ├── recommend/                        # [도메인 2] 하이브리드 상품 추천
-    │   ├── schemas.py
-    │   ├── catalog_loader.py
-    │   ├── bm25_retriever.py
-    │   ├── hybrid_rrf.py
-    │   ├── query_rewriter.py
-    │   ├── reranker.py
-    │   └── router.py
-    └── evaluation/                       # [도메인 3] RAGAS 정량 평가 · 회귀 검증
-        ├── schemas.py
-        ├── dataset_builder.py
-        ├── metrics_runner.py
-        ├── failure_analyzer.py
-        ├── regression_service.py
-        └── router.py
+├── docs/
+│   └── images/                           # 시스템 아키텍처 SVG 및 UI 실행 스크린샷
+├── src/
+│   ├── main.py                           # FastAPI lifespan, CORS, 예외 핸들러, 3개 도메인 라우터 등록
+│   ├── shared/
+│   │   └── core/
+│   │       ├── config.py                 # .env 기반 모델·DB·컬렉션 설정 관리
+│   │       ├── logger.py                 # 전역 로깅 포맷 및 레벨 설정
+│   │       ├── schemas.py                # 제네릭 표준 응답 스키마 APIResponse[T]
+│   │       ├── exceptions.py             # SharedException / BadRequest / NotFound 비즈니스 예외
+│   │       ├── exception_handlers.py     # FastAPI 전역 예외 핸들러 등록
+│   │       └── vector_store.py           # LLM · Embeddings · PGVector · DB 직통 연결 팩토리
+│   ├── chatbot/                          # [도메인 1] 사내 규정 RAG 챗봇
+│   │   ├── schemas.py
+│   │   ├── chunker.py
+│   │   ├── indexer.py
+│   │   ├── retriever.py
+│   │   ├── generator.py
+│   │   └── router.py
+│   ├── recommend/                        # [도메인 2] 하이브리드 상품 추천
+│   │   ├── schemas.py
+│   │   ├── catalog_loader.py
+│   │   ├── bm25_retriever.py
+│   │   ├── hybrid_rrf.py
+│   │   ├── query_rewriter.py
+│   │   ├── reranker.py
+│   │   └── router.py
+│   └── evaluation/                       # [도메인 3] RAGAS 정량 평가 · 회귀 검증
+│       ├── schemas.py
+│       ├── dataset_builder.py
+│       ├── metrics_runner.py
+│       ├── failure_analyzer.py
+│       ├── regression_service.py
+│       └── router.py
+└── frontend/                             # Next.js 15 + TypeScript + Tailwind CSS v4 UI
+    ├── next.config.ts                    # /api/backend/* → FastAPI 프록시 설정
+    └── src/
+        ├── types/rag.ts                  # 백엔드 APIRequest/Response 1:1 타입 정의
+        ├── lib/api.ts                    # 공통 API 클라이언트 & 헬스 체크
+        ├── components/                   # AppShell(사이드바), ApiErrorAlert(404/422 표시)
+        └── app/
+            ├── page.tsx                  # Overview 통합 대시보드
+            ├── chatbot/page.tsx          # 사내 규정 챗봇 · 증분 인덱싱 · 청킹 비교
+            ├── recommend/page.tsx        # 초개인화 추천 · RRF 가중치 실험 · 카탈로그 동기화
+            └── evaluation/page.tsx       # A/B 회귀 검증 · 단일 평가 진단 · Golden QA 셋
 ```
 
 ---
@@ -260,18 +233,28 @@ LOGGING_MODE=info
 LOGGER_NAME=rag-api
 ```
 
-### 4. 서버 실행 및 Swagger 확인
+### 4. 백엔드 서버 실행 (FastAPI)
 
 ```bash
 uv run uvicorn main:app --app-dir src --reload
 ```
 
-서버 시작 시 `lifespan`에서 사내 규정 샘플 파일(`data/hr_policy.txt`, `data/security_guide.txt`)과 PGVector 컬렉션이 자동 초기화됩니다.  
-브라우저에서 `http://127.0.0.1:8000/docs`에 접속해 아래 순서대로 바로 테스트할 수 있습니다.
+서버 시작 시 `lifespan`에서 사내 규정 샘플 파일(`data/hr_policy.txt`, `data/security_guide.txt`)과 PGVector 컬렉션이 자동 초기화됩니다. (`http://127.0.0.1:8000/docs`에서 Swagger UI 확인 가능)
 
-1. **챗봇**: `POST /v1/chatbot/documents/index` → `POST /v1/chatbot/ask`
-2. **상품 추천**: `data/korean_products.json` 배치 후 `POST /v1/recommend/catalog/sync` → `POST /v1/recommend/personalized`
-3. **RAGAS 평가**: `GET /v1/evaluations/dataset` → `POST /v1/evaluations/run` → `POST /v1/evaluations/regression`
+### 5. 프론트엔드 실행 (Next.js)
+
+새 터미널에서 아래 명령으로 프론트엔드를 실행합니다.
+
+```bash
+npm install --prefix frontend
+npm run dev --prefix frontend
+```
+
+브라우저에서 `http://localhost:3000`에 접속해 아래 순서대로 전체 워크플로우를 체험할 수 있습니다.
+
+1. **사내 규정 챗봇 (`/chatbot`)**: 증분 인덱싱 실행(1차 적재 · 2차 스킵 확인) → 부서 필터 질의응답 & 출처 검증
+2. **하이브리드 상품 추천 (`/recommend`)**: `data/korean_products.json` 배치 후 카탈로그 동기화 → RRF 가중치 실험 & 초개인화 추천
+3. **RAGAS 평가 (`/evaluation`)**: Golden QA 셋 조회 → 단일 파이프라인 진단(`vector_only` vs `hybrid_rerank`) → A/B 회귀 검증
 
 ---
 
