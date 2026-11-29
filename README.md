@@ -28,83 +28,68 @@
 ## 시스템 아키텍처
 
 ```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 18, 'rankSpacing': 32, 'padding': 10}}}%%
-flowchart TB
-    Client(["`**Client / Swagger UI**`"]) --> App["`**FastAPI** (src/main.py)
-    Lifespan · Exception · APIResponse`"]
+%%{init: {'flowchart': {'nodeSpacing': 16, 'rankSpacing': 28, 'padding': 10}}}%%
+flowchart LR
+    App["`**FastAPI Gateway**
+    src/main.py
+    APIResponse · Exception`"]
 
     App --> D1
     App --> D2
     App --> D3
 
-    subgraph D1 ["1. 챗봇 (/v1/chatbot)"]
-        direction TB
+    subgraph D1 ["1. 사내 규정 챗봇 (/v1/chatbot)"]
+        direction LR
         C1["`**Chunker · Indexer**
-        SHA-256 증분 적재`"]
-        C2["`**Retriever**
-        부서 필터 · 임계치 0.35`"]
-        C3["`**Generator**
-        인용 · 출처 검증`"]
-        C1 -.-> C2 --> C3
+        SHA-256 증분`"] --> C2["`**Retriever**
+        부서필터 · 0.35`"] --> C3["`**Generator**
+        인용 · 출처검증`"]
     end
 
-    subgraph D2 ["2. 상품 추천 (/v1/recommend)"]
-        direction TB
-        R1["`**Catalog Loader**
-        100건 배치 적재`"]
-        R2["`**Query Rewriter**
-        키워드 · 의미 이원화`"]
-        R3["`**Hybrid RRF**
-        BM25 + Vector 통합`"]
-        R4["`**LLM Reranker**
-        재정렬 · 스펙 압축`"]
-        R1 -.-> R2 --> R3 --> R4
+    subgraph D2 ["2. 하이브리드 추천 (/v1/recommend)"]
+        direction LR
+        R1["`**Loader · Rewriter**
+        배치적재 · 질의이원화`"] --> R2["`**Hybrid RRF**
+        BM25 + Vector`"] --> R3["`**LLM Reranker**
+        재정렬 · 스펙압축`"]
     end
 
-    subgraph D3 ["3. 평가 (/v1/evaluations)"]
-        direction TB
+    subgraph D3 ["3. RAGAS 평가 (/v1/evaluations)"]
+        direction LR
         E1["`**Dataset Builder**
-        Golden QA 3유형`"]
-        E2["`**Metrics Runner**
-        RAGAS 4대 지표`"]
-        E3["`**Analyzer · Regression**
-        처방전 · A/B Δ 게이트`"]
-        E1 --> E2 --> E3
+        Golden QA 3유형`"] --> E2["`**Metrics Runner**
+        RAGAS 4대 지표`"] --> E3["`**Analyzer · Gate**
+        처방전 · A/B Δ`"]
     end
 
-    D3 -.->|"A/B 평가"| D2
+    D1 --> Infra
+    D2 --> Infra
+    D3 --> Infra
 
-    D1 --> Factory
-    D2 --> Factory
-    D3 --> Factory
+    subgraph Infra ["Shared Core & Infra (vector_store.py)"]
+        direction TB
+        PG[("`**PostgreSQL + pgvector**
+        company_policies · product_catalog`")]
+        LLM(["`**LLM & Embedding API**
+        BaseChatModel · Embeddings`"])
+    end
 
-    Factory["`**Shared Core Factory** (src/shared/core)
-    Settings · Logger · LLM · Embeddings · PGVector · DBConnection`"]
-
-    Factory --> PG[("`**PostgreSQL + pgvector**
-    company_policies · product_catalog`")]
-    Factory --> LLM(["`**LLM & Embedding API**
-    OpenAI / LangChain`"])
-
-    classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
     classDef gateway fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
     classDef chatbot fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
     classDef recommend fill:#FFF7ED,stroke:#EA580C,stroke-width:1.5px,color:#7C2D12
     classDef eval fill:#FAF5FF,stroke:#9333EA,stroke-width:1.5px,color:#3B0764
-    classDef shared fill:#ECFDF5,stroke:#059669,stroke-width:2px,color:#064E3B
-    classDef infra fill:#F1F5F9,stroke:#475569,stroke-width:2px,color:#0F172A
+    classDef infra fill:#F1F5F9,stroke:#475569,stroke-width:1.5px,color:#0F172A
 
-    class Client client
     class App gateway
     class C1,C2,C3 chatbot
-    class R1,R2,R3,R4 recommend
+    class R1,R2,R3 recommend
     class E1,E2,E3 eval
-    class Factory shared
     class PG,LLM infra
 
     style D1 fill:#F8FAFF,stroke:#818CF8,stroke-width:1.5px,color:#312E81
     style D2 fill:#FFFAF5,stroke:#FB923C,stroke-width:1.5px,color:#7C2D12
     style D3 fill:#FDF8FF,stroke:#C084FC,stroke-width:1.5px,color:#581C87
+    style Infra fill:#F0FDF4,stroke:#34D399,stroke-width:1.5px,color:#065F46
 ```
 
 ---
@@ -139,14 +124,14 @@ flowchart TB
 
 ## 기술 스택
 
-| 구분 | 기술 |
-|---|---|
-| **Language & Runtime** | Python `>= 3.13`, `uv` |
-| **Web Framework** | FastAPI, Uvicorn, Pydantic v2 |
-| **LLM & RAG Framework** | LangChain (`langchain`, `langchain-core`, `langchain-community`, `langchain-openai`, `langchain-text-splitters`) |
-| **Search & Vector DB** | PostgreSQL + `pgvector` (`langchain-postgres`, `psycopg[binary,pool]`), `rank-bm25` |
-| **Evaluation** | RAGAS (`ragas`), HuggingFace `datasets` |
-| **Document Loader** | `pypdf`, `TextLoader` |
+| 구분 | 스택 |
+| :--- | :--- |
+| **Language & Runtime** | ![Python](https://img.shields.io/badge/Python%203.13+-3776AB?style=flat-square&logo=python&logoColor=white) ![uv](https://img.shields.io/badge/uv-DE5FE9?style=flat-square&logo=uv&logoColor=white) |
+| **Web Framework** | ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![Uvicorn](https://img.shields.io/badge/Uvicorn-2C5BB4?style=flat-square&logoColor=white) ![Pydantic](https://img.shields.io/badge/Pydantic%20v2-E92063?style=flat-square&logo=pydantic&logoColor=white) |
+| **LLM & RAG** | ![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?style=flat-square&logo=langchain&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white) ![TextSplitters](https://img.shields.io/badge/Text%20Splitters-0F766E?style=flat-square) |
+| **Search & Vector DB** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![pgvector](https://img.shields.io/badge/pgvector-336791?style=flat-square) ![psycopg3](https://img.shields.io/badge/psycopg3-2563EB?style=flat-square) ![rank-bm25](https://img.shields.io/badge/rank--bm25-EA580C?style=flat-square) |
+| **Evaluation** | ![RAGAS](https://img.shields.io/badge/RAGAS-FF6F00?style=flat-square) ![HuggingFace Datasets](https://img.shields.io/badge/HuggingFace%20Datasets-FFD21E?style=flat-square&logo=huggingface&logoColor=black) |
+| **Document & Config** | ![PyPDF](https://img.shields.io/badge/PyPDF-DC2626?style=flat-square) ![python-dotenv](https://img.shields.io/badge/python--dotenv-475569?style=flat-square) |
 
 ---
 
