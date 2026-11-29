@@ -1,0 +1,307 @@
+# Enterprise RAG API
+
+<p align="left">
+  <img src="https://img.shields.io/badge/Python-3.13+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/FastAPI-0.162+-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/LangChain-1.5+-1C3C3C?style=flat-square&logo=langchain&logoColor=white" alt="LangChain" />
+  <img src="https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL pgvector" />
+  <img src="https://img.shields.io/badge/RAGAS-0.4+-FF6F00?style=flat-square" alt="RAGAS" />
+  <img src="https://img.shields.io/badge/uv-Package%20Manager-DE5FE9?style=flat-square" alt="uv" />
+</p>
+
+> **문서 적재(Indexing) → 하이브리드 검색(Hybrid Retrieval) → 정밀 리랭킹(Re-ranking) → 출처 검증(Citation) → 정량 회귀 평가(RAGAS)**까지,  
+> 엔터프라이즈 환경에서 RAG 파이프라인을 설계·고도화·검증하는 **FastAPI 기반 통합 RAG 백엔드 시스템**입니다.
+
+---
+
+## 목차
+- [시스템 아키텍처](#시스템-아키텍처)
+- [핵심 도메인 및 구현 기능](#핵심-도메인-및-구현-기능)
+- [기술 스택](#기술-스택)
+- [폴더 구조](#폴더-구조)
+- [API 명세 요약](#api-명세-요약)
+- [실행 방법](#실행-방법)
+- [트러블슈팅 및 설계 포인트](#트러블슈팅-및-설계-포인트)
+
+---
+
+## 시스템 아키텍처
+
+```mermaid
+flowchart TB
+    Client(["`**Client / Swagger UI**`"]) --> App["`**FastAPI Entrypoint** (src/main.py)
+    Lifespan · Global Exception Handler · APIResponse`"]
+
+    App --> D1
+    App --> D2
+    App --> D3
+
+    subgraph D1 ["1. 사내 규정 챗봇 (/v1/chatbot)"]
+        direction TB
+        C1["`**Chunker & Indexer**
+        재귀 청킹 · SHA-256 해시 증분 적재`"]
+        C2["`**Retriever**
+        부서 메타데이터 필터 · 유사도 임계치 0.35`"]
+        C3["`**Generator**
+        Structured Output · 원본 메타데이터 출처 검증`"]
+        C1 -.-> C2 --> C3
+    end
+
+    subgraph D2 ["2. 하이브리드 상품 추천 (/v1/recommend)"]
+        direction TB
+        R1["`**Catalog Loader**
+        1,000건 상품 JSON 배치(100건) 증분 적재`"]
+        R2["`**Query Rewriter**
+        활동 로그 기반 키워드 · 서술형 질의 이원화`"]
+        R3["`**Hybrid RRF Search**
+        모델코드 BM25 + Vector 코사인 순위 통합`"]
+        R4["`**LLM Reranker**
+        후보 정밀 재정렬 · 스펙 1줄 압축 · 추천 사유`"]
+        R1 -.-> R2 --> R3 --> R4
+    end
+
+    subgraph D3 ["3. RAGAS 평가 · 회귀 검증 (/v1/evaluations)"]
+        direction TB
+        E1["`**Dataset Builder**
+        Golden QA 3유형 · Baseline vs Improved 수집`"]
+        E2["`**Metrics Runner**
+        RAGAS 4대 핵심 지표 채점 · NaN 방어`"]
+        E3["`**Failure Analyzer & Regression**
+        실패 원인 자동 처방 · A/B 회귀 게이트`"]
+        E1 --> E2 --> E3
+    end
+
+    E1 -.->|"파이프라인 실행 및 비교"| D2
+
+    D1 --> Factory
+    D2 --> Factory
+    D3 --> Factory
+
+    subgraph Shared ["Shared Core (src/shared/core)"]
+        direction LR
+        Config["`**Config & Logger**
+        .env 환경설정 · 공통 로깅`"]
+        Factory["`**Abstract Factory** (vector_store.py)
+        BaseChatModel · Embeddings · VectorStore · DBConnection`"]
+    end
+
+    Factory --> PG[("`**PostgreSQL + pgvector**
+    company_policies / product_catalog`")]
+    Factory --> LLM(["`**LLM & Embedding API**
+    OpenAI / LangChain Model`"])
+
+    classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
+    classDef gateway fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+    classDef chatbot fill:#EEF2FF,stroke:#4F46E5,stroke-width:1.5px,color:#1E1B4B
+    classDef recommend fill:#FFF7ED,stroke:#EA580C,stroke-width:1.5px,color:#7C2D12
+    classDef eval fill:#FAF5FF,stroke:#9333EA,stroke-width:1.5px,color:#3B0764
+    classDef shared fill:#ECFDF5,stroke:#059669,stroke-width:1.5px,color:#064E3B
+    classDef infra fill:#F1F5F9,stroke:#475569,stroke-width:2px,color:#0F172A
+
+    class Client client
+    class App gateway
+    class C1,C2,C3 chatbot
+    class R1,R2,R3,R4 recommend
+    class E1,E2,E3 eval
+    class Config,Factory shared
+    class PG,LLM infra
+
+    style D1 fill:#F8FAFF,stroke:#818CF8,stroke-width:1.5px,color:#312E81
+    style D2 fill:#FFFAF5,stroke:#FB923C,stroke-width:1.5px,color:#7C2D12
+    style D3 fill:#FDF8FF,stroke:#C084FC,stroke-width:1.5px,color:#581C87
+    style Shared fill:#F0FDF4,stroke:#34D399,stroke-width:1.5px,color:#065F46
+```
+
+---
+
+## 핵심 도메인 및 구현 기능
+
+### 1. 사내 규정 RAG 챗봇 (`src/chatbot`)
+- **청킹 전략 비교 & 표준 메타데이터 주입 (`chunker.py`)**: `PyPDFLoader` / `TextLoader`로 문서를 로드하고 `RecursiveCharacterTextSplitter` 기반 분할 품질 비교(`preview_chunking`) 및 청크별 `PolicyMetadata` + SHA-256 지문 부여
+- **SHA-256 해시 기반 증분 인덱싱 (`indexer.py`)**: PGVector JSONB(`cmetadata->>'content_hash'`)를 SQL로 직접 대조해 신규·수정 청크만 임베딩·적재함으로써 중복 저장과 API 비용 절감
+- **부서 필터 & 유사도 임계치 검색 (`retriever.py`)**: `similarity_score_threshold`(기본 `0.35`)와 JSONB 부서 필터(`$eq`)로 타 부서 규정 혼입 및 무관 문서 검색 차단
+- **Structured Output & 출처 후처리 검증 (`generator.py`)**: `with_structured_output(CitedAnswerOutput)`으로 인라인 인용(`[1]`)을 강제하고, 실제 출처(`doc_id`, `department`, `page`)는 LLM 생성 텍스트가 아닌 원본 메타데이터에서 매핑해 출처 환각 방지
+
+### 2. 고객 활동 로그 기반 하이브리드 상품 추천 (`src/recommend`)
+- **대량 카탈로그 배치 증분 적재 (`catalog_loader.py`)**: 1,000건 규모 상품 JSON에서 기적재 `product_id`를 제외하고 `batch_size`(기본 100건) 단위로 분할 임베딩·적재
+- **모델코드 특화 BM25 키워드 검색 (`bm25_retriever.py`)**: 하이픈·슬래시 모델코드(`16ZD90SP-KR0193`) 및 베이스 모델명(`16zd90sp`) 보조 토큰을 보존하는 한국어 카탈로그 토크나이저와 `BM25Okapi` 구현
+- **가중치 기반 RRF 하이브리드 순위 통합 (`hybrid_rrf.py`)**: 스케일이 다른 BM25 점수와 PGVector 코사인 유사도를 순위 기반 RRF 수식(`weight * 1 / (k + rank)`)으로 통합하고 카테고리(`$eq`)·예산(`$lte`) 사전 필터링 적용
+- **질의 이원화 + 2단계 LLM 리랭킹 (`query_rewriter.py`, `reranker.py`)**:
+  - 고객 요청과 최근 검색·클릭 로그를 **BM25용 키워드 질의(`keyword_query`)**와 **Vector용 서술형 질의(`semantic_query`)**로 이원화 변환
+  - 1차 RRF 후보(`top_k * 2`)를 LLM 리랭커로 정밀 재정렬하고 핵심 스펙 1줄 압축 + 개인화 추천 사유 생성(상품명·모델코드·가격은 원본 메타데이터 대조 매핑)
+
+### 3. RAGAS 정량 평가 및 회귀 검증 (`src/evaluation`)
+- **Golden QA 평가셋 & 파이프라인 비교 수집 (`dataset_builder.py`)**: `exact_keyword` · `single_hop` · `multi_hop` 3유형 평가셋으로 `vector_only`(Baseline)와 `hybrid_rerank`(Improved) 답안지 자동 수집
+- **RAGAS 4대 핵심 지표 자동 채점 (`metrics_runner.py`)**: `context_precision`, `context_recall`, `faithfulness`, `answer_relevancy` 측정 및 `NaN` 안전 치환
+- **우선순위 기반 실패 원인 자동 진단 (`failure_analyzer.py`)**: `검색(Recall → Precision)` → `충실성(Faithfulness)` → `관련성(Relevancy)` 순서로 실패 유형(`RETRIEVAL_FAILURE` / `HALLUCINATION_FAILURE` / `IRRELEVANT_ANSWER` / `PASS`) 분류 및 엔지니어링 처방전 제시
+- **A/B 회귀 검증 게이트 (`regression_service.py`)**: Baseline 대비 개선 폭(`Δ = Improved - Baseline`)을 산출하고 4대 지표 모두 허용 오차(`-0.02`) 이내 유지 시 `regression_passed: true` 판정
+
+### 4. 공통 아키텍처 (`src/shared/core`)
+- **추상 인터페이스 기반 팩토리 (`vector_store.py`)**: 반환 타입을 `BaseChatModel`, `Embeddings`, `VectorStore`, `DBConnection(Protocol)`로 추상화해 모델·DB 교체 시 도메인 코드 변경 최소화
+- **표준 응답 & 전역 예외 처리 (`schemas.py`, `exceptions.py`, `exception_handlers.py`)**: 제네릭 `APIResponse[T]` 포맷 통일 및 비즈니스 예외(`SharedException`)·요청 검증 오류(`422`)·시스템 오류(`500`) 일괄 처리
+
+---
+
+## 기술 스택
+
+| 구분 | 기술 |
+|---|---|
+| **Language & Runtime** | Python `>= 3.13`, `uv` |
+| **Web Framework** | FastAPI, Uvicorn, Pydantic v2 |
+| **LLM & RAG Framework** | LangChain (`langchain`, `langchain-core`, `langchain-community`, `langchain-openai`, `langchain-text-splitters`) |
+| **Search & Vector DB** | PostgreSQL + `pgvector` (`langchain-postgres`, `psycopg[binary,pool]`), `rank-bm25` |
+| **Evaluation** | RAGAS (`ragas`), HuggingFace `datasets` |
+| **Document Loader** | `pypdf`, `TextLoader` |
+
+---
+
+## 폴더 구조
+
+```text
+AX_RAG_agent_practice/
+├── pyproject.toml
+├── uv.lock
+├── README.md
+└── src/
+    ├── main.py                           # FastAPI lifespan, 예외 핸들러, 3개 도메인 라우터 등록
+    ├── shared/
+    │   └── core/
+    │       ├── config.py                 # .env 기반 모델·DB·컬렉션 설정 관리
+    │       ├── logger.py                 # 전역 로깅 포맷 및 레벨 설정
+    │       ├── schemas.py                # 제네릭 표준 응답 스키마 APIResponse[T]
+    │       ├── exceptions.py             # SharedException / BadRequest / NotFound 비즈니스 예외
+    │       ├── exception_handlers.py     # FastAPI 전역 예외 핸들러 등록
+    │       └── vector_store.py           # LLM · Embeddings · PGVector · DB 직통 연결 팩토리
+    ├── chatbot/                          # [도메인 1] 사내 규정 RAG 챗봇
+    │   ├── schemas.py
+    │   ├── chunker.py
+    │   ├── indexer.py
+    │   ├── retriever.py
+    │   ├── generator.py
+    │   └── router.py
+    ├── recommend/                        # [도메인 2] 하이브리드 상품 추천
+    │   ├── schemas.py
+    │   ├── catalog_loader.py
+    │   ├── bm25_retriever.py
+    │   ├── hybrid_rrf.py
+    │   ├── query_rewriter.py
+    │   ├── reranker.py
+    │   └── router.py
+    └── evaluation/                       # [도메인 3] RAGAS 정량 평가 · 회귀 검증
+        ├── schemas.py
+        ├── dataset_builder.py
+        ├── metrics_runner.py
+        ├── failure_analyzer.py
+        ├── regression_service.py
+        └── router.py
+```
+
+---
+
+## API 명세 요약
+
+모든 API는 공통 응답 스키마 `APIResponse[T]`와 전역 예외 처리기를 통해 일관된 형식으로 응답합니다.
+
+<p align="left">
+  <img src="https://img.shields.io/badge/200-OK-10B981?style=flat-square" alt="200 OK" />
+  <img src="https://img.shields.io/badge/404-NOT__FOUND-F97316?style=flat-square" alt="404 NOT_FOUND" />
+  <img src="https://img.shields.io/badge/422-REQUEST__VALIDATION__ERROR-F59E0B?style=flat-square" alt="422 VALIDATION_ERROR" />
+  <img src="https://img.shields.io/badge/500-INTERNAL__SERVER__ERROR-EF4444?style=flat-square" alt="500 INTERNAL_SERVER_ERROR" />
+</p>
+
+<details>
+<summary>공통 응답 포맷 (APIResponse[T]) 보기</summary>
+
+```json
+{
+  "success": true,
+  "code": "OK",
+  "message": "요청이 성공적으로 처리되었습니다.",
+  "errors": null,
+  "data": {},
+  "responded_at": "2026-11-29T06:00:00Z"
+}
+```
+
+</details>
+
+<br />
+
+| 도메인 | Method | Endpoint | 설명 |
+| :---: | :---: | :--- | :--- |
+| ![Chatbot](https://img.shields.io/badge/Chatbot-4F46E5?style=flat-square) | ![POST](https://img.shields.io/badge/POST-10B981?style=flat-square) | `/v1/chatbot/chunks/preview` | 작은 청크 vs 큰 청크 전략별 분할 결과 비교 실험 |
+| ![Chatbot](https://img.shields.io/badge/Chatbot-4F46E5?style=flat-square) | ![POST](https://img.shields.io/badge/POST-10B981?style=flat-square) | `/v1/chatbot/documents/index` | 사내 규정 문서 청킹 및 SHA-256 해시 기반 증분 인덱싱 |
+| ![Chatbot](https://img.shields.io/badge/Chatbot-4F46E5?style=flat-square) | ![POST](https://img.shields.io/badge/POST-10B981?style=flat-square) | `/v1/chatbot/ask` | 부서 필터링 + 유사도 임계치 검색 및 출처 검증 답변 생성 |
+| ![Recommend](https://img.shields.io/badge/Recommend-EA580C?style=flat-square) | ![POST](https://img.shields.io/badge/POST-10B981?style=flat-square) | `/v1/recommend/catalog/sync` | `data/korean_products.json`(1,000건) 배치 증분 적재 |
+| ![Recommend](https://img.shields.io/badge/Recommend-EA580C?style=flat-square) | ![POST](https://img.shields.io/badge/POST-10B981?style=flat-square) | `/v1/recommend/search/hybrid` | BM25·Vector 가중치 튜닝 및 RRF 결합 순위 비교 실험 |
+| ![Recommend](https://img.shields.io/badge/Recommend-EA580C?style=flat-square) | ![POST](https://img.shields.io/badge/POST-10B981?style=flat-square) | `/v1/recommend/personalized` | Query 이원화 → 하이브리드 RRF → LLM 리랭킹 초개인화 추천 |
+| ![Evaluation](https://img.shields.io/badge/Evaluation-9333EA?style=flat-square) | ![GET](https://img.shields.io/badge/GET-3B82F6?style=flat-square) | `/v1/evaluations/dataset` | Golden QA 평가셋 목록 조회 (최초 실행 시 자동 생성) |
+| ![Evaluation](https://img.shields.io/badge/Evaluation-9333EA?style=flat-square) | ![POST](https://img.shields.io/badge/POST-10B981?style=flat-square) | `/v1/evaluations/run` | 단일 파이프라인 RAGAS 4대 지표 측정 및 실패 원인 자동 진단 |
+| ![Evaluation](https://img.shields.io/badge/Evaluation-9333EA?style=flat-square) | ![POST](https://img.shields.io/badge/POST-10B981?style=flat-square) | `/v1/evaluations/regression` | Baseline(`vector_only`) 대비 Improved(`hybrid_rerank`) A/B 회귀 비교 |
+
+---
+
+## 실행 방법
+
+### 1. 사전 준비 (PostgreSQL + pgvector)
+
+```bash
+docker run -d \
+  --name rag-pgvector \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=rag_db \
+  -p 5432:5432 \
+  pgvector/pgvector:pg16
+```
+
+### 2. 의존성 설치
+
+```bash
+uv sync
+```
+
+### 3. 환경 변수 설정 (`.env`)
+
+프로젝트 루트에 `.env` 파일을 생성하고 아래 값을 설정합니다.
+
+```env
+OPENAI_API_KEY=your-openai-api-key
+EMBEDDING_MODEL=text-embedding-3-small
+LLM_PROVIDER=openai
+LLM_MODEL=gpt-6-luna
+REASONING_EFFORT=low
+
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/rag_db
+CHATBOT_COLLECTION=company_policies
+RECOMMEND_COLLECTION=product_catalog
+
+LOGGING_MODE=info
+LOGGER_NAME=rag-api
+```
+
+### 4. 서버 실행 및 Swagger 확인
+
+```bash
+uv run uvicorn main:app --app-dir src --reload
+```
+
+서버 시작 시 `lifespan`에서 사내 규정 샘플 파일(`data/hr_policy.txt`, `data/security_guide.txt`)과 PGVector 컬렉션이 자동 초기화됩니다.  
+브라우저에서 `http://127.0.0.1:8000/docs`에 접속해 아래 순서대로 바로 테스트할 수 있습니다.
+
+1. **챗봇**: `POST /v1/chatbot/documents/index` → `POST /v1/chatbot/ask`
+2. **상품 추천**: `data/korean_products.json` 배치 후 `POST /v1/recommend/catalog/sync` → `POST /v1/recommend/personalized`
+3. **RAGAS 평가**: `GET /v1/evaluations/dataset` → `POST /v1/evaluations/run` → `POST /v1/evaluations/regression`
+
+---
+
+## 트러블슈팅 및 설계 포인트
+
+1. **LLM 환각으로 인한 출처·가격 왜곡 원천 차단**
+   - `chatbot/generator.py`와 `recommend/reranker.py`에서 LLM에게는 인용 번호(`cited_numbers`)나 후보 번호(`doc_index`)만 반환하도록 `with_structured_output()` 스키마를 강제하고, 실제 문서 ID·페이지·가격·모델코드는 DB에서 가져온 원본 메타데이터를 직접 매핑했습니다.
+2. **단위 불일치 해결을 위한 순위 기반 RRF 결합**
+   - BM25 점수(`0 ~ 20+`)와 코사인 유사도(`0 ~ 1`)를 그대로 합산하면 한쪽 점수에 편향되는 문제를 해결하기 위해 `1 / (rrf_k + rank)` 순위 역수 합산 방식과 가중치 파라미터를 도입했습니다.
+3. **RAGAS 호환성 패치 및 `NaN` 직렬화 방어**
+   - 최신 `langchain-community` 환경에서 제거된 `vertexai` 모듈을 `ragas`가 참조하는 문제를 모듈 스텁 패치로 해결했고, `raise_exceptions=False` 시 pandas에 남는 `NaN` 값이 FastAPI JSON 응답 에러를 일으키지 않도록 `math.isnan()` 안전 치환 함수를 구현했습니다.
+4. **인프라 의존성 분리**
+   - `shared/core/vector_store.py`에서 `BaseChatModel`, `Embeddings`, `VectorStore`, `DBConnection(Protocol)` 추상 타입을 반환하도록 설계하여, 향후 모델 제공자나 벡터 DB를 교체하더라도 도메인 로직은 수정 없이 재사용할 수 있습니다.
