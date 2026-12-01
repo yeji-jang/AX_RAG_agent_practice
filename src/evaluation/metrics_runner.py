@@ -84,7 +84,14 @@ def run_ragas_metrics(collected_samples : list[dict]) -> list[dict] :
     })
 
     # Step 2. 프로젝트 공통 LLM·임베딩 모델을 RAGAS 채점관 래퍼로 감싸기
-    evaluator_llm = LangchainLLMWrapper(get_llm())
+    # bypass_temperature / bypass_n: 추론형 모델(gpt-6-luna 등)은 temperature를 기본값(1)만 허용하고
+    # n(다중 생성) 파라미터도 지원하지 않으므로, RAGAS가 채점 시 temperature=0.3 등을 강제로 덮어쓰지 않도록 설정
+    # (미설정 시 모든 채점 호출이 400 에러 → raise_exceptions=False로 인해 전 지표가 0.0으로 기록됨)
+    evaluator_llm = LangchainLLMWrapper(
+        get_llm(),
+        bypass_temperature=True,
+        bypass_n=True,
+    )
     evaluator_embeddings = LangchainEmbeddingsWrapper(get_embeddings())
 
     metrics = [
