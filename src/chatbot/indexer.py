@@ -107,6 +107,13 @@ def index_policy_document(
             len(new_chunks),
             skipped_count,
         )
+    else :
+        # 2차 호출처럼 모든 청크의 해시가 이미 DB에 있으면 임베딩 API를 호출하지 않고 전부 스킵
+        logger.info(
+            "[%s] 변경된 청크 없음 → 임베딩 생략 (전체 %d건 스킵)",
+            doc_id,
+            skipped_count,
+        )
 
     return {
         "doc_id": doc_id,
