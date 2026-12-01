@@ -23,8 +23,15 @@ from evaluation.metrics_runner import run_ragas_metrics           # RAGAS 4대 �
    Baseline(vector_only) 채점 평균  ┐
                                     ├──▶ improvement_delta (Improved - Baseline) 계산
    Improved(hybrid_rerank) 채점 평균┘      ▼
-                                    4대 지표 모두 하락폭 -0.02 이내면 regression_passed = True!
+                                    4대 지표 모두 하락폭 -0.1 이내면 regression_passed = True!
 """
+
+
+# 회귀 허용 오차
+# Golden QA가 3문항뿐이고 채점관이 LLM이라, 동일 파이프라인을 재실행해도 지표가 ±0.05 안팎으로 흔들림
+# (실측: hybrid_rerank faithfulness 0.84 ~ 0.91). -0.02는 이 노이즈보다 작아 통과 여부가 실행마다 바뀌므로,
+# 노이즈는 흡수하되 실제 퇴보(예: 버그로 인한 -0.36 하락)는 확실히 잡아내는 -0.1로 설정
+REGRESSION_TOLERANCE : float = -0.1
 
 
 # 1. 4대 지표 평균 집계기 (내부 보조 함수)
@@ -95,9 +102,9 @@ def run_regression_comparison(top_k : int = 3) -> dict :
     }
 
     # Step 4. 회귀 통과 판정
-    # LLM 채점의 미세한 분산(-0.02 이내)만 허용하고, 4대 지표 중 단 하나라도 크게 퇴보하면 False 반환
+    # 4대 지표 중 단 하나라도 허용 오차(REGRESSION_TOLERANCE)를 넘어 퇴보하면 False 반환
     regression_passed = all(
-        delta >= -0.02
+        delta >= REGRESSION_TOLERANCE
         for delta in improvement_delta.values()
     )
 

@@ -87,7 +87,7 @@ const ARCHITECTURE_PILLARS = [
   {
     icon: Layers,
     title: "Quantitative CI Gate",
-    desc: "RAGAS 4대 지표와 A/B 회귀 비교(Δ ≥ -0.02)로 개선 효과를 수치로 증명",
+    desc: "RAGAS 4대 지표와 A/B 회귀 비교(Δ ≥ -0.1)로 개선 효과를 수치로 증명",
   },
 ];
 

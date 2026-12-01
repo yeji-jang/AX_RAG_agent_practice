@@ -228,7 +228,7 @@ export default function EvaluationPage() {
                 Baseline (vector_only) vs Improved (hybrid_rerank) 비교
               </h2>
               <p className="mt-0.5 font-mono text-xs text-slate-500">
-                POST /v1/evaluations/regression · 4대 지표 하락폭 -0.02 이내 시 통과
+                POST /v1/evaluations/regression · 4대 지표 하락폭 -0.1 이내 시 통과
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -278,10 +278,10 @@ export default function EvaluationPage() {
                     <p className="text-base font-extrabold">
                       {regData.regression_passed
                         ? "REGRESSION PASSED — 개선 파이프라인 품질 검증 통과"
-                        : "REGRESSION FAILED — 일부 지표가 허용 오차(-0.02)를 초과해 하락"}
+                        : "REGRESSION FAILED — 일부 지표가 허용 오차(-0.1)를 초과해 하락"}
                     </p>
                     <p className="text-xs opacity-80">
-                      모든 지표의 improvement_delta가 -0.02 이상일 때 CI 회귀 게이트를 통과합니다.
+                      모든 지표의 improvement_delta가 -0.1 이상일 때 CI 회귀 게이트를 통과합니다.
                     </p>
                   </div>
                 </div>
@@ -325,7 +325,7 @@ export default function EvaluationPage() {
                           className={`rounded-lg px-2.5 py-1 font-mono text-xs font-extrabold ${
                             positive
                               ? "bg-emerald-50 text-emerald-700"
-                              : delta >= -0.02
+                              : delta >= -0.1
                                 ? "bg-amber-50 text-amber-700"
                                 : "bg-rose-50 text-rose-700"
                           }`}
