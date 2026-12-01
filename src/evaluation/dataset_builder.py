@@ -160,7 +160,11 @@ def collect_pipeline_outputs(
                 top_k=top_k,
             )
 
-            contexts = [cand["document"].page_content for cand in candidates[:top_k]]
+            # 답변은 리랭커가 고른 상품으로 만들어지므로, 채점용 문맥도 "실제로 선택된 상품"의 문서로 맞춰야 함
+            # (단순히 candidates[:top_k]를 쓰면 리랭커가 4~6위 후보를 골랐을 때 답변 근거가 문맥에서 빠져
+            #  faithfulness가 부당하게 낮게 측정되고, 실행할 때마다 점수가 크게 흔들림)
+            doc_by_pid = {cand["document"].metadata.get("product_id"): cand["document"] for cand in candidates}
+            contexts = [doc_by_pid[rec["product_id"]].page_content for rec in reranked if rec["product_id"] in doc_by_pid]
             answer = (
                 "\n".join(
                     f"- {rec['title']} (모델코드: {rec['model_code']}, 가격: {rec['price']:,}원): "
